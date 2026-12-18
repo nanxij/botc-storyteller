@@ -136,6 +136,8 @@ function renderHost(isHost) {
     if (S.day.vote) kids.push(h('button', { class: 'primary', onclick: () => act('closeVote') }, 'Close vote'));
     else kids.push(h('button', { class: 'primary', onclick: () => confirm('End the day? Whoever is on the block will be executed.') && act('endDay') }, 'End day → night'));
   } else if (S.phase === 'lobby') kids.push(h('div', { class: 'hint' }, 'Waiting for the host to start…'));
+  if (isHost && S.phase === 'over') kids.push(h('button', { class: 'primary', onclick: () => act('reset') }, 'New game (same seats)'));
+  else if (isHost && S.phase !== 'lobby') kids.push(h('button', { class: 'ghost', onclick: endGame }, 'End game'));
   fill(c, ...kids);
 }
 
@@ -181,6 +183,8 @@ function openSheet(id) {
 function closeSheet() { sheetFor = null; $('#sheet').classList.add('hidden'); }
 $('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
 
+function endGame() { if (confirm('End this game for everyone and go back to the lobby?')) act('reset'); }
+
 // ---------- night ----------
 function renderNight() {
   const o = $('#night'); const body = o.querySelector('.nightBody');
@@ -191,7 +195,8 @@ function renderNight() {
   if (!w) {
     picks = [];
     body.className = 'nightBody';
-    fill(body, h('h2', {}, `Night ${S.nightNum}`), h('div', {}, 'Close your eyes. Your phone will vibrate if you need to wake.'), h('div', { class: 'hint' }, 'Keep this screen face down.'));
+    fill(body, h('h2', {}, `Night ${S.nightNum}`), h('div', {}, 'Close your eyes. Your phone will vibrate if you need to wake.'), h('div', { class: 'hint' }, 'Keep this screen face down.'),
+      S.you === S.hostId ? h('button', { class: 'ghost', style: 'margin-top:40px', onclick: endGame }, 'Host: end game') : null);
     return;
   }
   if (w.stepId !== lastStepId) { lastStepId = w.stepId; picks = []; buzz(); }

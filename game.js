@@ -163,6 +163,7 @@ class Game {
       case 'endDay': host(); return this.endDay();
       case 'choose': return this.choose(p, a.stepId, a.targetIds);
       case 'done': return this.done(p, a.stepId);
+      case 'reset': host(); return this.reset();
       case 'ackInbox': p.inbox.shift(); return this.changed();
       default: throw new Error('Unknown action');
     }
@@ -220,12 +221,12 @@ class Game {
     this.phase = 'setup';
     this.addLog('The game has begun. Look at your character, then close your eyes.');
     this.changed();
-    setTimeout(() => this.runNight(), T.reveal);
+    this.setupTimer = setTimeout(() => this.runNight(), T.reveal);
   }
 
   // ---------- night ----------
   async runNight() {
-    if (this.winner) return;
+    if (this.winner || this.phase === 'lobby') return;
     this.phase = 'night';
     this.nightNum++;
     this.day = null;
@@ -508,6 +509,26 @@ class Game {
     for (const e of this.pending.values()) clearTimeout(e.timer);
     this.pending.clear();
     this.addLog(`${winner === 'good' ? 'Good' : 'Evil'} wins! ${reason}`);
+    this.changed();
+  }
+
+  // Host: stop the current game (finished or not) and return to the lobby with the same seats.
+  reset() {
+    if (this.phase === 'lobby') throw new Error('No game in progress');
+    clearTimeout(this.setupTimer);
+    for (const e of this.pending.values()) clearTimeout(e.timer);
+    this.pending.clear();
+    this.runToken = null;
+    for (const p of this.players) Object.assign(p, {
+      role: null, shownRole: null, evil: false, alive: true, ghostVote: true, poisoned: false, protected: false,
+      diedNight: null, killedByDemon: false, inbox: [], history: [],
+    });
+    Object.assign(this, {
+      phase: 'lobby', nightNum: 0, dayNum: 0, log: [], stLog: [], notes: {}, day: null, winner: null, reason: '',
+      virginSpent: false, slayerSpent: false, slayClaims: new Set(), executedLastDay: null, killedTonight: [],
+      bluffs: [], redHerring: null, butlerMaster: null,
+    });
+    this.addLog('The host started a new game. Same seats. Tap yours to stand up.');
     this.changed();
   }
 
