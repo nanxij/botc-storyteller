@@ -25,7 +25,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const byType = (t) => Object.keys(ROLES).filter((k) => ROLES[k].type === t);
 const rname = (r) => ROLES[r].name;
 const names = (ps) => ps.map((p) => p.name).join(', ');
-const otherNum = (truth, opts) => pick(opts.filter((x) => x !== truth));
+// A believable wrong number: one step from the truth (0 -> 1, otherwise down by one),
+// never above what the table could actually produce.
+const nearbyWrong = (truth, max) => {
+  if (max <= 0) return 0;
+  const n = truth === 0 ? 1 : truth - 1;
+  return Math.min(n, max);
+};
 
 // ---------------- Night ability handlers ----------------
 // Each handler either has info(g, actor) -> string, or choose + resolve(g, actor, targets) -> string.
@@ -77,7 +83,8 @@ const H = {
       const evil = s.map((p) => g.reg(p).evil);
       let pairs = 0;
       for (let i = 0; i < s.length; i++) if (evil[i] && evil[(i + 1) % s.length]) pairs++;
-      if (g.droisoned(a)) pairs = otherNum(pairs, [0, 1, 2]);
+      // Most pairs possible = evil players - 1 (all sitting together).
+      if (g.droisoned(a)) pairs = nearbyWrong(pairs, s.filter((p) => p.evil).length - 1);
       return `There ${pairs === 1 ? 'is 1 pair' : `are ${pairs} pairs`} of evil players.`;
     },
   },
@@ -85,7 +92,7 @@ const H = {
     info(g, a) {
       const ns = g.aliveNeighbours(a);
       let n = ns.filter((p) => g.reg(p).evil).length;
-      if (g.droisoned(a)) n = otherNum(n, [0, 1, 2]);
+      if (g.droisoned(a)) n = nearbyWrong(n, Math.min(ns.length, g.alive().filter((p) => p.evil).length));
       return `${n} of your alive neighbours ${n === 1 ? 'is' : 'are'} evil.`;
     },
   },
@@ -139,6 +146,19 @@ class Game {
   }
 
   changed() { this.onChange(this); }
+
+  // The host closed the table: stop every timer so nothing fires afterwards.
+  dispose() {
+    this.closed = true;
+    this.onChange = () => {};
+    clearTimeout(this.setupTimer);
+    clearTimeout(this.day?.endTimer);
+    for (const e of this.pending.values()) clearTimeout(e.timer);
+    this.pending.clear();
+    this.runToken = null;
+    this.day = null;
+    this.phase = 'closed';
+  }
   addLog(msg) { this.log.push(msg); }
 
   // ---------- players & lobby ----------

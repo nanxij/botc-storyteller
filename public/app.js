@@ -52,6 +52,10 @@ socket.on('connect', () => {
 });
 socket.on('state', (st) => { if (st.code === leftCode) return; S = st; atTable = true; render(); });
 socket.on('rooms', (list) => { openTables = list; renderHome(); });
+socket.on('closed', ({ code, by }) => {
+  forget(code); leftCode = code; showHome();
+  toast(`${by} closed table ${code}`);
+});
 
 function showHome() {
   S = null; atTable = false; sheetFor = null; showRole = false;
@@ -264,6 +268,7 @@ function renderHost(isHost) {
   } else if (S.phase === 'lobby') kids.push(h('div', { class: 'hint' }, 'The host starts the game once every seat is taken.'));
   if (isHost && S.phase === 'over') kids.push(h('button', { class: 'primary', onclick: () => act('reset') }, 'New game, same seats'));
   else if (isHost && S.phase !== 'lobby') kids.push(h('button', { class: 'ghost', onclick: endGame }, 'End game'));
+  if (isHost) kids.push(h('button', { class: 'ghost', onclick: closeTable }, 'Close table'));
   fill(c, ...kids);
 }
 
@@ -315,6 +320,11 @@ function openSheet(id) {
 function closeSheet() { sheetFor = null; $('#sheet').classList.add('hidden'); }
 $('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
 
+function closeTable() {
+  if (!confirm('Close this table? Everyone is sent back to the home screen and the table is gone.')) return;
+  const code = S.code;
+  socket.emit('close', {}, (r) => { if (r?.error) return toast(r.error); forget(code); leftCode = code; showHome(); });
+}
 function endGame() { if (confirm('End this game for everyone and go back to the lobby?')) act('reset'); }
 
 // ---------- night ----------

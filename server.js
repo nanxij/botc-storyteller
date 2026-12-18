@@ -95,7 +95,20 @@ function createServer() {
       bind(g, p, cb);
     }));
     socket.on('leave', guard((args, cb) => { detach(); socket.join('home'); cb?.({ ok: true }); socket.emit('rooms', listing()); }));
+    // Host closes the table for everyone; all phones go back to the home screen.
+    socket.on('close', guard((args, cb) => {
+      if (!game) throw new Error('Not at a table');
+      if (player.id !== game.hostId) throw new Error('Only the host can close the table');
+      const g = game; const by = player.name;
+      for (const p of g.players) if (p.socketId) io.to(p.socketId).emit('closed', { code: g.code, by });
+      g.dispose();
+      rooms.delete(g.code);
+      game = null; player = null;
+      pushList();
+      cb?.({ ok: true });
+    }));
     socket.on('action', guard(({ type, ...args }, cb) => {
+      if (game?.closed) { game = null; player = null; }
       if (!game) throw new Error('Not at a table');
       game.handle(player.id, type, args);
       cb?.({ ok: true });

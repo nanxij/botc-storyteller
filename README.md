@@ -25,7 +25,7 @@ API only works on secure origins. Without it, phones may sleep and drop the conn
 
 | Phase | What happens |
 |---|---|
-| Home | Create a table, join by code, pick from the live list of open tables, or rejoin one of your games. **Leave** in the header returns here. Mid-game you keep your seat, and if the host leaves the host role passes to the next player. |
+| Home | Create a table, join by code, pick from the live list of open tables, or rejoin one of your games. **Leave** in the header returns here. The host can **Close table** at any time, which sends everyone home and removes the table. Mid-game you keep your seat, and if the host leaves the host role passes to the next player. |
 | Lobby | Host creates a room (4-letter code), sets 5–15 seats. Players join and tap a seat. |
 | Setup | The official TB distribution is drawn (Baron +2 Outsiders, the Drunk is given a fake Townsfolk). The server also picks 3 demon bluffs (Townsfolk not in play) and a good red herring for the Fortune Teller. Everyone reads their character and presses **I'm ready**. Night 1 starts when all are ready, or when the host presses **Start the night now**. |
 | Night | The server walks the first-night or other-night order. The woken player's phone vibrates and shows a prompt: choose a target (if any), read the info, then tap **Done**. |
@@ -38,7 +38,7 @@ between each wake, and before dawn, so nobody can count steps from the gaps. Cha
 
 ### Automated storyteller decisions
 - **Evil bluffs:** every evil player confirms the good character they're claiming each night: at Minion/Demon info on night 1, then at a short "Your bluff" wake. In games of 7 or more players, they also see their teammates' bluffs.
-- **Drunk / poisoned** players get false info that usually (`FIT_BLUFFS`, 80%) backs the evil team. The Washerwoman and Librarian are shown an evil player as the character they're bluffing. The Investigator is pointed at two good players. The Undertaker and Ravenkeeper learn an evil player's bluff. The Fortune Teller is steered away from the Demon. The rest of the time the false info is random, and the Empath and Chef get a wrong number.
+- **Drunk / poisoned** players get false info that usually (`FIT_BLUFFS`, 80%) backs the evil team. The Washerwoman and Librarian are shown an evil player as the character they're bluffing. The Investigator is pointed at two good players. The Undertaker and Ravenkeeper learn an evil player's bluff. The Fortune Teller is steered away from the Demon. The rest of the time the false info is random. The Empath and Chef get a believable wrong number: one step from the truth (0 becomes 1, 1 becomes 0, 2 becomes 1), and never more than the table could produce.
 - **Spy:** registers as good about 85% of the time. It uses the Spy's confirmed bluff, or, if they're undecided, a consistent alias picked at setup: a Townsfolk not in play, or the Saint or Drunk. About 10% of the time it registers as a different Minion, and otherwise as itself. A sober Spy sets off the Virgin about 95% of the time.
 - **Recluse:** registers as evil (a Minion or the Imp) on 35% of checks.
 - **Mayor** bounces 50% of the time (`MAYOR_BOUNCE`), to a random alive player.
