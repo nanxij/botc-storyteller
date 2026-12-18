@@ -27,7 +27,7 @@ API only works on secure origins. Without it, phones may sleep and drop the conn
 |---|---|
 | Home | Create a table, join by code, pick from the live list of open tables, or rejoin one of your games. **Leave** in the header returns here. Mid-game you keep your seat, and if the host leaves the host role passes to the next player. |
 | Lobby | Host creates a room (4-letter code), sets 5–15 seats. Players join and tap a seat. |
-| Setup | The official TB distribution is drawn (Baron +2 Outsiders, the Drunk is given a fake Townsfolk). The server also picks 3 demon bluffs (Townsfolk not in play) and a good red herring for the Fortune Teller. Everyone sees their character for 15 s. |
+| Setup | The official TB distribution is drawn (Baron +2 Outsiders, the Drunk is given a fake Townsfolk). The server also picks 3 demon bluffs (Townsfolk not in play) and a good red herring for the Fortune Teller. Everyone reads their character and presses **I'm ready**. Night 1 starts when all are ready, or when the host presses **Start the night now**. |
 | Night | The server walks the first-night or other-night order. The woken player's phone vibrates and shows a prompt: choose a target (if any), read the info, then tap **Done**. |
 | Day | The circle is the main view. Tap a player to note their claim, nominate them, or make a public Slayer shot. Players raise hands in the app, then the host presses **Start the count**: every phone shows 3, 2, 1 and the clock hand sweeps clockwise from the player after the nominee, ending on the nominee. Each vote locks as the hand passes. The host's other job is **End the day**. |
 | Over | All characters are revealed, along with the complete storyteller log. |
@@ -38,13 +38,14 @@ between each wake, and before dawn, so nobody can count steps from the gaps. Cha
 
 ### Automated storyteller decisions
 - **Drunk / poisoned** players get plausible false info: a wrong number, a random pair and character, or a coin-flip Fortune Teller result.
-- **Spy / Recluse** misregister on 35% of checks (`MISREGISTER`). The roll is made separately for each check.
+- **Spy:** registers as good about 85% of the time. It uses the character the Spy noted as their own claim (tap your own seat), or else a consistent alias picked at setup: a Townsfolk not in play, or the Saint or Drunk. About 10% of the time it registers as a different Minion, and otherwise as itself. A sober Spy sets off the Virgin about 95% of the time.
+- **Recluse:** registers as evil (a Minion or the Imp) on 35% of checks.
 - **Mayor** bounces 50% of the time (`MAYOR_BOUNCE`), to a random alive player.
 - **Imp star-pass:** the Scarlet Woman takes it if she is alive, otherwise a random Minion. The new Imp gets a private message at dawn.
 - No minion/demon info in 5–6 player games, as in the official rules.
 
 ### Rules enforced automatically
-Virgin (on a Townsfolk nominator, including a Spy that registers as one), Slayer (anyone can *claim* a
+Virgin (on a Townsfolk nominator, after which the day ends at once, including a Spy that registers as one), Slayer (anyone can *claim* a
 shot publicly, but only a sober real Slayer's shot works), Saint, Mayor's 3-alive win, Scarlet Woman
 (5+ alive), Soldier, Monk, poisoning that lasts the night and next day, Undertaker (only woken after an
 execution), Ravenkeeper (only woken if the Demon killed them), ghost votes, and one nomination per

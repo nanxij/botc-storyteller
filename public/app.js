@@ -109,7 +109,7 @@ function render() {
   const isHost = S.you === S.hostId;
   $('#roomCode').textContent = S.code;
   $('#phaseLabel').textContent = {
-    lobby: 'Gathering', setup: 'Look at your character', night: `Night ${S.nightNum}`, day: `Day ${S.dayNum}`, over: 'Game over',
+    lobby: 'Gathering', setup: 'Read your character', dusk: 'Night is falling', night: `Night ${S.nightNum}`, day: `Day ${S.dayNum}`, over: 'Game over',
   }[S.phase];
   renderDial();
   renderCircle();
@@ -186,7 +186,7 @@ function renderCircle() {
       vote?.count?.counted.includes(p.id) && 'counted', vote?.count?.currentId === p.id && 'current'].filter(Boolean).join(' ');
     const claimId = rv ? rv.role : S.notes[p.id];
     const claimRole = claimId && S.script.find((r) => r.id === claimId);
-    const badges = [vote?.hands.includes(p.id) && '✋', !p.alive && p.ghostVote && '◌', S.day?.nominators.includes(p.id) && '⚑'].filter(Boolean).join(' ');
+    const badges = [S.phase === 'setup' && p.ready && '✓', vote?.hands.includes(p.id) && '✋', !p.alive && p.ghostVote && '◌', S.day?.nominators.includes(p.id) && '⚑'].filter(Boolean).join(' ');
     kids.push(h('button', { class: cls, style, onclick: () => onSeat(p, i) },
       h('span', { class: 'nm' }, p.name),
       h('span', { class: 'claim ' + (claimRole?.type || '') }, claimRole?.name || ''),
@@ -222,7 +222,7 @@ function renderCenter() {
       else if (canVote) kids.push(h('button', { class: mine ? 'primary' : '', onclick: () => act('hand', { up: !mine }) }, mine ? 'Lower my hand' : 'Raise my hand'));
       if (!S.me.alive && S.me.ghostVote && !locked) kids.push(h('div', { class: 'quiet' }, 'Voting spends your ghost vote'));
     } else {
-      if (d.over) kids.push(h('div', { class: 'quiet' }, 'Executed today'), h('div', { class: 'who' }, P(d.executedId).name));
+      if (d.over) kids.push(h('div', { class: 'quiet' }, 'Executed today'), h('div', { class: 'who' }, P(d.executedId).name), h('div', { class: 'quiet' }, 'The day is over. Night falls in a moment.'));
       else if (d.blockId) kids.push(h('div', { class: 'quiet' }, 'About to die'), h('div', { class: 'who' }, P(d.blockId).name), h('div', {}, `${d.highVotes} votes`));
       else kids.push(h('div', { class: 'who' }, `Day ${S.dayNum}`), h('div', { class: 'quiet' }, 'Nominations are open'));
       const alive = S.players.filter((p) => p.seat !== null && p.alive).length;
@@ -230,7 +230,15 @@ function renderCenter() {
     }
   } else if (S.phase === 'over') {
     kids.push(h('h2', { class: 'winner ' + (S.winner === 'good' ? 'team-good' : 'team-evil') }, `${S.winner === 'good' ? 'Good' : 'Evil'} wins`), h('div', { class: 'quiet' }, S.reason));
-  } else if (S.phase === 'setup') kids.push(h('div', { class: 'who' }, 'Dusk'), h('div', { class: 'quiet' }, 'Read your character. Night falls in a moment.'));
+  } else if (S.phase === 'setup' || S.phase === 'dusk') {
+    const seated = S.players.filter((p) => p.seat !== null);
+    const ready = seated.filter((p) => p.ready).length;
+    kids.push(h('div', { class: 'who' }, 'Dusk'),
+      S.phase === 'dusk' ? h('div', { class: 'quiet' }, 'Close your eyes. Night is falling.')
+        : h('div', { class: 'tally' }, `${ready} of ${seated.length} ready`),
+      S.phase === 'setup' && S.me.seat !== null ? h('button', { class: S.me.ready ? '' : 'primary', onclick: () => act('ready', { on: !S.me.ready }) },
+        S.me.ready ? 'Not ready yet' : "I'm ready") : null);
+  }
   fill(c, ...kids);
 }
 
@@ -240,6 +248,10 @@ function renderHost(isHost) {
     kids.push(h('button', { onclick: () => act('seats', { n: S.seatCount - 1 }), disabled: S.seatCount <= 5, 'aria-label': 'Remove a seat' }, 'Fewer seats'),
       h('button', { onclick: () => act('seats', { n: S.seatCount + 1 }), disabled: S.seatCount >= 15, 'aria-label': 'Add a seat' }, 'More seats'),
       h('button', { class: 'primary', onclick: () => act('start') }, `Start with ${S.seatCount}`));
+  } else if (isHost && S.phase === 'setup') {
+    kids.push(h('button', { onclick: () => confirm('Start the night without waiting for everyone to be ready?') && act('forceNight') }, 'Start the night now'));
+  } else if (isHost && S.phase === 'day' && S.day.over) {
+    kids.push(h('div', { class: 'hint' }, 'Night falls in a moment…'));
   } else if (isHost && S.phase === 'day') {
     if (S.day.vote?.count) kids.push(h('div', { class: 'hint' }, 'Counting…'));
     else if (S.day.vote) kids.push(h('button', { class: 'primary', onclick: () => act('startCount') }, 'Start the count'));
@@ -253,11 +265,11 @@ function renderHost(isHost) {
 const TYPE_NAME = { townsfolk: 'Townsfolk', outsider: 'Outsider', minion: 'Minion', demon: 'Demon' };
 function renderRole() {
   const r = S.me.role;
-  $('#roleBtn').classList.toggle('hidden', !r);
+  $('#roleBtn').classList.toggle('hidden', !r || S.phase === 'setup' || S.phase === 'dusk');
   $('#roleBtn').textContent = showRole ? 'Hide my character' : 'Show my character';
   $('#roleBtn').onclick = () => { showRole = !showRole; render(); };
   const card = $('#roleCard');
-  const open = r && (showRole || S.phase === 'setup');
+  const open = r && (showRole || S.phase === 'setup' || S.phase === 'dusk');
   card.classList.toggle('hidden', !open);
   if (!open) return;
   const team = S.me.team;

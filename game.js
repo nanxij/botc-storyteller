@@ -5,12 +5,15 @@ const { ROLES, DIST, FIRST_NIGHT, OTHER_NIGHTS } = require('./roles');
 // ---- timing (ms). FAST=1 shrinks everything for automated tests. ----
 const FAST = process.env.FAST === '1';
 const T = FAST
-  ? { reveal: 30, gapMin: 5, gapMax: 20, act: 3000, done: 3000, countdown: 3, sweep: 2 }
-  : { reveal: 15000, gapMin: 5000, gapMax: 10000, act: 90000, done: 60000, countdown: 1000, sweep: 900 };
+  ? { reveal: 30, gapMin: 5, gapMax: 20, act: 3000, done: 3000, countdown: 3, sweep: 2, afterExecution: 5 }
+  : { reveal: 15000, gapMin: 5000, gapMax: 10000, act: 90000, done: 60000, countdown: 1000, sweep: 900, afterExecution: 4000 };
 // gapMin/gapMax: random pause before the first wake, between wakes, and before dawn.
 
 // Storyteller tendencies
-const MISREGISTER = 0.35;  // chance Spy/Recluse registers falsely on a given check
+const MISREGISTER = 0.35;  // chance the Recluse registers as evil on a given check
+// The Spy lies most of the time: as the good character they are bluffing (the claim they
+// noted on their own seat), else a consistent good alias; now and then as another Minion.
+const SPY_AS_GOOD = 0.85, SPY_AS_OTHER_MINION = 0.10, SPY_TRIGGERS_VIRGIN = 0.95;
 const MAYOR_BOUNCE = 0.5;  // chance a demon kill on a sober Mayor bounces
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -189,6 +192,8 @@ class Game {
       case 'choose': return this.choose(p, a.stepId, a.targetIds);
       case 'done': return this.done(p, a.stepId);
       case 'reset': host(); return this.reset();
+      case 'ready': return this.ready(p, a.on !== false);
+      case 'forceNight': host(); if (this.phase !== 'setup') throw new Error('Not waiting on anyone'); return this.beginNight();
       case 'ackInbox': p.inbox.shift(); return this.changed();
       default: throw new Error('Unknown action');
     }
@@ -241,17 +246,37 @@ class Game {
       p.evil = ['minion', 'demon'].includes(ROLES[p.role].type);
     });
     this.redHerring = pick(s.filter((p) => !p.evil));
+    const freeOutsiders = ['saint', 'drunk'].filter((r) => !bag.includes(r));
+    this.spyAlias = freeOutsiders.length && Math.random() < 0.35 ? pick(freeOutsiders) : pick(notInPlay);
+    for (const p of this.players) p.ready = false;
     this.stLog.push(`Setup: ${s.map((p) => `${p.name}=${rname(p.role)}${p.role === 'drunk' ? ` (thinks ${rname(p.shownRole)})` : ''}`).join(', ')}`);
-    this.stLog.push(`Red herring: ${this.redHerring.name}. Bluffs: ${this.bluffs.map(rname).join(', ')}`);
+    this.stLog.push(`Red herring: ${this.redHerring.name}. Bluffs: ${this.bluffs.map(rname).join(', ')}` +
+      (bag.includes('spy') ? `. Spy's default alias: ${rname(this.spyAlias)}` : ''));
     this.phase = 'setup';
-    this.addLog('The game has begun. Look at your character, then close your eyes.');
+    this.addLog('The game has begun. Read your character, then press Ready.');
     this.changed();
-    this.setupTimer = setTimeout(() => this.runNight(), T.reveal);
+  }
+
+  // Night 1 starts once every seated player is ready, or when the host says so.
+  ready(p, on) {
+    if (this.phase !== 'setup') throw new Error('Nothing to get ready for');
+    if (p.seat === null) throw new Error('Spectators do not need to be ready');
+    p.ready = on;
+    this.changed();
+    if (this.seated().every((q) => q.ready)) this.beginNight();
+  }
+  beginNight() {
+    if (this.phase !== 'setup') return;
+    this.phase = 'dusk';               // block double starts
+    this.addLog('Everyone is ready.');
+    this.setupTimer = setTimeout(() => { this.phase = 'setup'; this.runNight(); }, FAST ? 5 : 1500);
+    this.changed();
   }
 
   // ---------- night ----------
   async runNight() {
     if (this.winner || this.phase === 'lobby') return;
+    for (const p of this.players) p.ready = false;
     this.phase = 'night';
     this.nightNum++;
     this.day = null;
@@ -335,15 +360,21 @@ class Game {
 
   // How a player registers for one check (Spy and Recluse may lie).
   reg(p) {
-    if (p.role === 'spy' && !this.droisoned(p) && Math.random() < MISREGISTER) {
-      const r = pick([...byType('townsfolk'), ...byType('outsider')]);
-      return { evil: false, type: ROLES[r].type, role: r };
+    if (p.role === 'spy' && !this.droisoned(p)) {
+      const x = Math.random();
+      if (x < SPY_AS_GOOD) { const r = this.spyGoodAlias(p); return { evil: false, type: ROLES[r].type, role: r }; }
+      if (x < SPY_AS_GOOD + SPY_AS_OTHER_MINION) return { evil: true, type: 'minion', role: pick(byType('minion').filter((m) => m !== 'spy')) };
     }
     if (p.role === 'recluse' && !this.droisoned(p) && Math.random() < MISREGISTER) {
       const r = Math.random() < 0.7 ? pick(byType('minion')) : 'imp';
       return { evil: true, type: ROLES[r].type, role: r };
     }
     return { evil: p.evil, type: ROLES[p.role].type, role: p.role };
+  }
+
+  spyGoodAlias(p) {
+    const own = this.notes[p.id]?.[p.id];   // the Spy's own claim, if they noted it on their seat
+    return own && ['townsfolk', 'outsider'].includes(ROLES[own].type) ? own : this.spyAlias;
   }
 
   pingInfo(a, type) {
@@ -433,7 +464,9 @@ class Game {
     d.nominators.add(p.id); d.nominees.add(t.id);
     if (t.role === 'virgin' && !this.virginSpent) {
       this.virginSpent = true;
-      if (!this.droisoned(t) && this.reg(p).type === 'townsfolk') {
+      const countsAsTownsfolk = p.role === 'spy' && !this.droisoned(p)
+        ? Math.random() < SPY_TRIGGERS_VIRGIN : this.reg(p).type === 'townsfolk';
+      if (!this.droisoned(t) && countsAsTownsfolk) {
         this.addLog(`${p.name} nominated ${t.name}... and is executed immediately!`);
         this.execute(p);
         return this.changed();
@@ -519,15 +552,20 @@ class Game {
     this.changed();
   }
 
+  // An execution always ends the day: night falls a few seconds later on its own.
   execute(p) {
     const d = this.day;
-    d.executedId = p.id; d.over = true; d.blockId = null;
-    this.addLog(`${p.name} is executed.`);
+    d.executedId = p.id; d.over = true; d.blockId = null; d.vote = null;
+    this.addLog(`${p.name} is executed. The day is over.`);
     if (p.alive && p.role === 'saint' && !this.droisoned(p)) {
       p.alive = false;
       return this.end('evil', `${p.name} was the Saint and was executed.`);
     }
     this.kill(p, 'execution');
+    if (this.phase === 'day' && !d.ending) {
+      d.ending = true;
+      d.endTimer = setTimeout(() => { if (this.day === d && this.phase === 'day') this.closeDay(); }, T.afterExecution);
+    }
   }
 
   endDay() {
@@ -535,6 +573,12 @@ class Game {
     const d = this.day;
     if (d.vote) throw new Error(d.vote.count ? 'Wait for the count to finish' : 'Start the count first, or wait for it to finish');
     if (!d.executedId && d.blockId) this.execute(this.byId(d.blockId));
+    this.closeDay();
+  }
+
+  closeDay() {
+    const d = this.day;
+    clearTimeout(d.endTimer);
     if (this.phase !== 'day') return this.changed();
     if (!d.executedId) this.addLog('No execution today.');
     this.executedLastDay = d.executedId ? this.byId(d.executedId) : null;
@@ -572,8 +616,9 @@ class Game {
     this.runToken = null;
     for (const p of this.players) Object.assign(p, {
       role: null, shownRole: null, evil: false, alive: true, ghostVote: true, poisoned: false, protected: false,
-      diedNight: null, killedByDemon: false, inbox: [], history: [],
+      diedNight: null, killedByDemon: false, inbox: [], history: [], ready: false,
     });
+    clearTimeout(this.day?.endTimer);
     Object.assign(this, {
       phase: 'lobby', nightNum: 0, dayNum: 0, log: [], stLog: [], notes: {}, day: null, winner: null, reason: '',
       virginSpent: false, slayerSpent: false, slayClaims: new Set(), executedLastDay: null, killedTonight: [],
@@ -592,7 +637,7 @@ class Game {
       code: this.code, phase: this.phase, seatCount: this.seatCount, nightNum: this.nightNum, dayNum: this.dayNum,
       hostId: this.hostId, you: p.id, winner: this.winner, reason: this.reason, log: this.log.slice(-40),
       script: Object.entries(ROLES).map(([id, r]) => ({ id, name: r.name, type: r.type })),
-      players: this.players.map((q) => ({ id: q.id, name: q.name, seat: q.seat, alive: q.alive, ghostVote: q.ghostVote, connected: q.connected })),
+      players: this.players.map((q) => ({ id: q.id, name: q.name, seat: q.seat, alive: q.alive, ghostVote: q.ghostVote, connected: q.connected, ready: !!q.ready })),
       notes: this.notes[p.id] || {},
       day: d && {
         nominators: [...d.nominators], nominees: [...d.nominees], blockId: d.blockId, highVotes: d.highVotes,
@@ -604,7 +649,7 @@ class Game {
         },
       },
       me: {
-        seat: p.seat, alive: p.alive, ghostVote: p.ghostVote, role,
+        seat: p.seat, alive: p.alive, ghostVote: p.ghostVote, role, ready: !!p.ready,
         team: role ? (['minion', 'demon'].includes(role.type) ? 'evil' : 'good') : null,
         history: p.history, inbox: p.inbox[0] || null, slayClaimed: this.slayClaims.has(p.id),
         night: e && { stepId: e.stepId, stage: e.stage, title: e.title, text: e.text, choose: e.choose, info: e.info },

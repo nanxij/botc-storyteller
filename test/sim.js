@@ -10,7 +10,7 @@ async function playGame(url, n) {
   const bots = [];
   const mk = () => {
     const b = { s: io(url, { forceNew: true }), st: null, acted: new Set() };
-    b.s.on('state', (st) => { b.st = st; nightAct(b); });
+    b.s.on('state', (st) => { b.st = st; nightAct(b); if (st.phase === 'setup' && st.me.seat !== null && !st.me.ready && !b.readied) { b.readied = true; act(b, 'ready', { on: true }); } });
     return b;
   };
   const call = (b, ev, data) => new Promise((r) => b.s.emit(ev, data, r));
@@ -59,7 +59,7 @@ async function playGame(url, n) {
     }
     if (Math.random() < 0.3 && host.st.phase === 'day') await act(pick(bots), 'slay', { targetId: pick(host.st.players).id });
     await sleep(5);
-    if (host.st.phase === 'day') { const e = await act(host, 'endDay'); if (e.error) throw new Error('endDay: ' + e.error); }
+    if (host.st.phase === 'day' && !host.st.day.over) { const e = await act(host, 'endDay'); if (e.error && host.st.phase === 'day' && !host.st.day.over) throw new Error('endDay: ' + e.error); }
     while (host.st.phase === 'day') await sleep(5);
   }
   await sleep(20);
