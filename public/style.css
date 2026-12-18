@@ -96,7 +96,11 @@ button.small { padding: 5px 12px; font-size: .95rem; }
 #dial #hand path { fill: var(--brass); stroke: #000; stroke-width: .2; }
 #dial #hand.idle { opacity: 0; }
 
-@media (prefers-reduced-motion: reduce) { #dial #hand { transition: none; } }
+#dial #hand.sweeping { transition: transform .55s ease-out; }
+@media (prefers-reduced-motion: reduce) { #dial #hand, #dial #hand.sweeping { transition: none; } }
+.countdown { font: 700 2.8rem/1 var(--display); color: var(--brass); animation: tick 1s ease-out; }
+@keyframes tick { from { transform: scale(1.5); opacity: .2; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .countdown { animation: none; } }
 
 #circle { position: absolute; inset: 0; }
 #center {
@@ -132,6 +136,8 @@ button.small { padding: 5px 12px; font-size: .95rem; }
 .seat.nominee { border-color: #f1d38c; box-shadow: 0 0 0 3px #f1d38c55, 0 0 22px #f1d38c55; }
 .seat.block { border-color: var(--ember); box-shadow: 0 0 0 3px var(--ember), 0 0 24px #a61d26aa; }
 .seat.offline .nm { opacity: .5; }
+.seat.current { border-color: #f1d38c; box-shadow: 0 0 0 2px #f1d38c, 0 0 18px #f1d38c88; }
+.seat.counted .badges { color: #f6dfa8; text-shadow: 0 0 6px #f1d38c; }
 .seat.dead { filter: saturate(.25) brightness(.7); }
 .seat.dead::after { /* the shroud */
   content: ''; position: absolute; inset: 0; pointer-events: none;

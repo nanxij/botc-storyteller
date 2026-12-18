@@ -29,7 +29,7 @@ API only works on secure origins. Without it, phones may sleep and drop the conn
 | Lobby | Host creates a room (4-letter code), sets 5–15 seats. Players join and tap a seat. |
 | Setup | The official TB distribution is drawn (Baron +2 Outsiders, the Drunk is given a fake Townsfolk). The server also picks 3 demon bluffs (Townsfolk not in play) and a good red herring for the Fortune Teller. Everyone sees their character for 15 s. |
 | Night | The server walks the first-night or other-night order. The woken player's phone vibrates and shows a prompt: choose a target (if any), read the info, then tap **Done**. |
-| Day | The circle is the main view. Tap a player to note their claim, nominate them, or make a public Slayer shot. Votes are hands in the app. The host only presses **Close vote** and **End day**. |
+| Day | The circle is the main view. Tap a player to note their claim, nominate them, or make a public Slayer shot. Players raise hands in the app, then the host presses **Start the count**: every phone shows 3, 2, 1 and the clock hand sweeps clockwise from the player after the nominee, ending on the nominee. Each vote locks as the hand passes. The host's other job is **End the day**. |
 | Over | All characters are revealed, along with the complete storyteller log. |
 
 ### Night pacing

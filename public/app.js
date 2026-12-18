@@ -152,11 +152,19 @@ function renderDial() {
       <g id="hand" class="idle"><path d="M47.6 26.5 L50 18.5 L52.4 26.5 Q50 25.4 47.6 26.5 Z"/></g>`;
   }
   const hand = svg.querySelector('#hand');
-  const target = S.day?.vote?.nomineeId || S.day?.blockId;
+  const v = S.day?.vote; const c = v?.count;
+  const target = c?.currentId || v?.nomineeId || S.day?.blockId;
   const p = target && P(target);
-  if (p) { hand.style.transform = `rotate(${seatAngle(p.seat, n) + 90}deg)`; hand.classList.remove('idle'); }
-  else { hand.style.transform = 'rotate(0deg)'; hand.classList.add('idle'); }
+  hand.classList.toggle('sweeping', c?.stage === 'counting');
+  if (!p) { hand.classList.add('idle'); return; }
+  let a = seatAngle(p.seat, n) + 90;
+  if (c?.stage === 'counting') { while (a < handAngle) a += 360; }          // keep going clockwise
+  else { while (a - handAngle > 180) a -= 360; while (handAngle - a > 180) a += 360; }
+  handAngle = a;
+  hand.style.transform = `rotate(${a}deg)`;
+  hand.classList.remove('idle');
 }
+let handAngle = 0;
 
 function renderCircle() {
   const c = $('#circle');
@@ -174,7 +182,8 @@ function renderCircle() {
     }
     const rv = S.reveal?.find((r) => r.id === p.id);
     const cls = ['seat', p.id === S.you && 'me', !p.alive && 'dead', !p.connected && 'offline',
-      S.day?.blockId === p.id && 'block', vote?.nomineeId === p.id && 'nominee', rv && (rv.evil ? 'revealEvil' : 'revealGood')].filter(Boolean).join(' ');
+      S.day?.blockId === p.id && 'block', vote?.nomineeId === p.id && 'nominee', rv && (rv.evil ? 'revealEvil' : 'revealGood'),
+      vote?.count?.counted.includes(p.id) && 'counted', vote?.count?.currentId === p.id && 'current'].filter(Boolean).join(' ');
     const claimId = rv ? rv.role : S.notes[p.id];
     const claimRole = claimId && S.script.find((r) => r.id === claimId);
     const badges = [vote?.hands.includes(p.id) && '✋', !p.alive && p.ghostVote && '◌', S.day?.nominators.includes(p.id) && '⚑'].filter(Boolean).join(' ');
@@ -199,12 +208,19 @@ function renderCenter() {
   } else if (S.phase === 'day') {
     const d = S.day; const v = d.vote;
     if (v) {
+      const c = v.count;
       const mine = v.hands.includes(S.you);
-      const canVote = S.me.seat !== null && (S.me.alive || S.me.ghostVote);
-      kids.push(h('div', { class: 'quiet' }, `${P(v.nominatorId).name} nominates`), h('div', { class: 'who' }, P(v.nomineeId).name),
-        h('div', { class: 'tally' }, `${v.hands.length} hand${v.hands.length === 1 ? '' : 's'} up, ${Math.max(d.needed, d.highVotes ? d.highVotes + 1 : 0)} needed`),
-        canVote ? h('button', { class: mine ? 'primary' : '', onclick: () => act('hand', { up: !mine }) }, mine ? 'Lower my hand' : 'Raise my hand') : null,
-        !S.me.alive && S.me.ghostVote ? h('div', { class: 'quiet' }, 'This spends your ghost vote') : null);
+      const locked = c?.stage === 'counting' && c.passed.includes(S.you);
+      const canVote = S.me.seat !== null && (S.me.alive || S.me.ghostVote || mine) && !locked;
+      const need = Math.max(d.needed, d.highVotes ? d.highVotes + 1 : 0);
+      kids.push(h('div', { class: 'quiet' }, `${P(v.nominatorId).name} nominates`), h('div', { class: 'who' }, P(v.nomineeId).name));
+      if (c?.stage === 'countdown') kids.push(h('div', { class: 'countdown', key: c.n }, String(c.n)));
+      else if (c) kids.push(h('div', { class: 'tally' }, `${c.counted.length} vote${c.counted.length === 1 ? '' : 's'}, ${need} needed`));
+      else kids.push(h('div', { class: 'tally' }, `${v.hands.length} hand${v.hands.length === 1 ? '' : 's'} up, ${need} needed`),
+        h('div', { class: 'quiet' }, 'Waiting for the host to start the count'));
+      if (locked) kids.push(h('div', { class: 'quiet' }, c.counted.includes(S.you) ? 'Your vote was counted' : 'The hand has passed you'));
+      else if (canVote) kids.push(h('button', { class: mine ? 'primary' : '', onclick: () => act('hand', { up: !mine }) }, mine ? 'Lower my hand' : 'Raise my hand'));
+      if (!S.me.alive && S.me.ghostVote && !locked) kids.push(h('div', { class: 'quiet' }, 'Voting spends your ghost vote'));
     } else {
       if (d.over) kids.push(h('div', { class: 'quiet' }, 'Executed today'), h('div', { class: 'who' }, P(d.executedId).name));
       else if (d.blockId) kids.push(h('div', { class: 'quiet' }, 'About to die'), h('div', { class: 'who' }, P(d.blockId).name), h('div', {}, `${d.highVotes} votes`));
@@ -225,7 +241,8 @@ function renderHost(isHost) {
       h('button', { onclick: () => act('seats', { n: S.seatCount + 1 }), disabled: S.seatCount >= 15, 'aria-label': 'Add a seat' }, 'More seats'),
       h('button', { class: 'primary', onclick: () => act('start') }, `Start with ${S.seatCount}`));
   } else if (isHost && S.phase === 'day') {
-    if (S.day.vote) kids.push(h('button', { class: 'primary', onclick: () => act('closeVote') }, 'Close the vote'));
+    if (S.day.vote?.count) kids.push(h('div', { class: 'hint' }, 'Counting…'));
+    else if (S.day.vote) kids.push(h('button', { class: 'primary', onclick: () => act('startCount') }, 'Start the count'));
     else kids.push(h('button', { class: 'primary', onclick: () => confirm('End the day? Whoever is about to die will be executed.') && act('endDay') }, 'End the day'));
   } else if (S.phase === 'lobby') kids.push(h('div', { class: 'hint' }, 'The host starts the game once every seat is taken.'));
   if (isHost && S.phase === 'over') kids.push(h('button', { class: 'primary', onclick: () => act('reset') }, 'New game, same seats'));

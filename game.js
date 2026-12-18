@@ -5,8 +5,8 @@ const { ROLES, DIST, FIRST_NIGHT, OTHER_NIGHTS } = require('./roles');
 // ---- timing (ms). FAST=1 shrinks everything for automated tests. ----
 const FAST = process.env.FAST === '1';
 const T = FAST
-  ? { reveal: 30, gapMin: 5, gapMax: 20, act: 3000, done: 3000 }
-  : { reveal: 15000, gapMin: 5000, gapMax: 10000, act: 90000, done: 60000 };
+  ? { reveal: 30, gapMin: 5, gapMax: 20, act: 3000, done: 3000, countdown: 3, sweep: 2 }
+  : { reveal: 15000, gapMin: 5000, gapMax: 10000, act: 90000, done: 60000, countdown: 1000, sweep: 900 };
 // gapMin/gapMax: random pause before the first wake, between wakes, and before dawn.
 
 // Storyteller tendencies
@@ -183,7 +183,7 @@ class Game {
       case 'note': return this.setNote(p, a.targetId, a.claim);
       case 'nominate': return this.nominate(p, this.byId(a.targetId));
       case 'hand': return this.hand(p, !!a.up);
-      case 'closeVote': host(); return this.closeVote();
+      case 'startCount': host(); return this.startCount();
       case 'slay': return this.slay(p, this.byId(a.targetId));
       case 'endDay': host(); return this.endDay();
       case 'choose': return this.choose(p, a.stepId, a.targetIds);
@@ -449,17 +449,48 @@ class Game {
     const v = this.day.vote;
     if (!v) throw new Error('No vote is open');
     if (p.seat === null) throw new Error('Spectators cannot vote');
+    const c = v.count;
+    if (c && c.stage === 'counting' && c.order.indexOf(p.id) <= c.idx) throw new Error('The hand has passed you. Your vote is locked.');
     if (up && !p.alive && !p.ghostVote) throw new Error('You have used your ghost vote');
     if (up) v.hands.add(p.id); else v.hands.delete(p.id);
     this.changed();
   }
 
-  closeVote() {
+  // Host starts the count: 3, 2, 1, then the clock hand goes round clockwise from the
+  // player after the nominee and ends on the nominee. Each vote locks as the hand passes.
+  startCount() {
     this.requireDay();
-    const d = this.day; const v = d.vote;
+    const v = this.day.vote;
     if (!v) throw new Error('No vote is open');
-    const voters = [...v.hands].map((id) => this.byId(id));
-    for (const x of voters) if (!x.alive) x.ghostVote = false;
+    if (v.count) throw new Error('The count has already started');
+    const s = this.seated();
+    const i = s.findIndex((p) => p.id === v.nomineeId);
+    v.count = { stage: 'countdown', n: 3, order: [...s.slice(i + 1), ...s.slice(0, i + 1)].map((p) => p.id), idx: -1, counted: [] };
+    this.addLog('The count begins.');
+    this.changed();
+    const step = () => {
+      if (this.day?.vote !== v) return; // day ended or game reset
+      const c = v.count;
+      if (c.stage === 'countdown') {
+        if (c.n > 1) { c.n--; this.changed(); return setTimeout(step, T.countdown); }
+        c.stage = 'counting';
+      }
+      c.idx++;
+      if (c.idx >= c.order.length) return this.finishVote();
+      const p = this.byId(c.order[c.idx]);
+      if (v.hands.has(p.id) && (p.alive || p.ghostVote)) {
+        c.counted.push(p.id);
+        if (!p.alive) p.ghostVote = false;
+      }
+      this.changed();
+      setTimeout(step, T.sweep);
+    };
+    setTimeout(step, T.countdown);
+  }
+
+  finishVote() {
+    const d = this.day; const v = d.vote;
+    const voters = v.count.counted.map((id) => this.byId(id));
     const count = voters.length;
     const needed = Math.ceil(this.alive().length / 2);
     const nominee = this.byId(v.nomineeId);
@@ -502,7 +533,7 @@ class Game {
   endDay() {
     this.requireDay();
     const d = this.day;
-    if (d.vote) throw new Error('Close the vote first');
+    if (d.vote) throw new Error(d.vote.count ? 'Wait for the count to finish' : 'Start the count first, or wait for it to finish');
     if (!d.executedId && d.blockId) this.execute(this.byId(d.blockId));
     if (this.phase !== 'day') return this.changed();
     if (!d.executedId) this.addLog('No execution today.');
@@ -566,7 +597,11 @@ class Game {
       day: d && {
         nominators: [...d.nominators], nominees: [...d.nominees], blockId: d.blockId, highVotes: d.highVotes,
         executedId: d.executedId, over: d.over, needed: Math.ceil(this.alive().length / 2),
-        vote: d.vote && { nominatorId: d.vote.nominatorId, nomineeId: d.vote.nomineeId, hands: [...d.vote.hands] },
+        vote: d.vote && {
+          nominatorId: d.vote.nominatorId, nomineeId: d.vote.nomineeId, hands: [...d.vote.hands],
+          count: d.vote.count && { stage: d.vote.count.stage, n: d.vote.count.n, counted: d.vote.count.counted,
+            currentId: d.vote.count.order[d.vote.count.idx] || null, passed: d.vote.count.order.slice(0, d.vote.count.idx + 1) },
+        },
       },
       me: {
         seat: p.seat, alive: p.alive, ghostVote: p.ghostVote, role,

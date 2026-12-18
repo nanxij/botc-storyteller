@@ -53,7 +53,8 @@ async function playGame(url, n) {
       if (!res.error && host.st.day?.vote) {
         for (const b of bots) if (Math.random() < 0.55) await act(b, 'hand', { up: true });
         await sleep(5);
-        await act(host, 'closeVote');
+        await act(host, 'startCount');
+        while (host.st.day?.vote) await sleep(5);
       }
     }
     if (Math.random() < 0.3 && host.st.phase === 'day') await act(pick(bots), 'slay', { targetId: pick(host.st.players).id });
