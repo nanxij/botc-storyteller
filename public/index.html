@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Join -->
+  <!-- Home: create, join, open tables, your games -->
   <section id="join" class="view hidden">
     <svg class="tower" viewBox="0 0 120 170" aria-hidden="true">
       <path d="M60 4 L84 44 H36 Z" />
@@ -27,12 +27,13 @@
     <h1>Trouble Brewing</h1>
     <p class="sub">The clocktower keeps the grimoire. You only have to play.</p>
     <label class="field"><span>Your name</span><input id="name" maxlength="20" autocomplete="off"></label>
-    <button id="create" class="primary">Create a room</button>
-    <div class="or">Already have a code?</div>
+    <button id="create" class="primary">Create a table</button>
     <div class="row">
       <input id="code" placeholder="Room code" maxlength="4" autocomplete="off" aria-label="Room code">
       <button id="joinBtn">Join</button>
     </div>
+    <div id="mine" class="listing"></div>
+    <div id="open" class="listing"></div>
   </section>
 
   <!-- Town square -->
@@ -40,6 +41,7 @@
     <header>
       <span id="roomCode" title="Room code"></span>
       <span id="phaseLabel"></span>
+      <button id="leaveBtn" class="ghost small">Leave</button>
     </header>
     <div id="circleWrap">
       <svg id="dial" viewBox="0 0 100 100" aria-hidden="true"></svg>

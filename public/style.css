@@ -64,8 +64,20 @@ input::placeholder { color: #a8917a99; font-style: italic; }
 .row { display: flex; gap: 10px; align-items: flex-end; }
 #code { text-transform: uppercase; letter-spacing: .3em; }
 
+.listing { text-align: left; margin-top: 14px; }
+.listing h2 { font: 600 1.05rem var(--display); color: var(--brass); margin: 0 0 4px; letter-spacing: .03em; }
+.listing ul { list-style: none; margin: 0; padding: 0; }
+.listing li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #c9a25a26; }
+.listing .code { font: 700 1rem var(--display); letter-spacing: .2em; color: var(--brass); min-width: 4.6em; }
+.listing .meta { flex: 1; font-size: .95rem; color: var(--ash); line-height: 1.25; }
+.listing .meta b { color: var(--bone); font-weight: 600; }
+.listing .empty { color: var(--ash); font-style: italic; padding: 8px 0; }
+.listing button { padding: 7px 14px; }
+
 /* ---------- Header ---------- */
-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 4px; }
+header { display: flex; align-items: center; gap: 12px; padding: 14px 18px 4px; }
+header #phaseLabel { flex: 1; text-align: center; }
+button.small { padding: 5px 12px; font-size: .95rem; }
 #roomCode {
   font: 700 .95rem var(--display); letter-spacing: .28em; color: var(--brass);
   border: 1px solid var(--brass-dim); padding: 3px 6px 3px 10px; border-radius: 2px; background: #0006;
@@ -205,3 +217,4 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 .pickList button.on { border-color: var(--brass); background: #3a260f; color: #f6dfa8; font-weight: 600; }
 
 #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--blood); border: 1px solid var(--brass); padding: 10px 16px; border-radius: 4px; z-index: 30; }
+#code::placeholder { text-transform: none; letter-spacing: 0; }

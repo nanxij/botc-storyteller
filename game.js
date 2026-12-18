@@ -140,6 +140,30 @@ class Game {
     if (!this.hostId) this.hostId = p.id;
     return p;
   }
+  // Leaving a table. In the lobby the player is removed; mid-game they keep their seat
+  // (and can rejoin), but the host role passes to someone who is still here.
+  leave(p) {
+    if (this.phase === 'lobby') {
+      this.players = this.players.filter((q) => q !== p);
+      for (const k of Object.keys(this.notes)) delete this.notes[k][p.id];
+      delete this.notes[p.id];
+    } else {
+      p.connected = false; p.socketId = null;
+    }
+    if (this.hostId === p.id) this.passHost();
+    this.changed();
+  }
+  passHost() {
+    const next = this.players.find((q) => q.connected && q.id !== this.hostId && q.seat !== null) ||
+      this.players.find((q) => q.connected && q.id !== this.hostId);
+    if (next) { this.hostId = next.id; this.addLog(`${next.name} is now the host.`); }
+  }
+  summary() {
+    const host = this.byId(this.hostId);
+    return { code: this.code, host: host?.name || '', phase: this.phase, seated: this.seated().length,
+      seatCount: this.seatCount, here: this.players.filter((p) => p.connected).length };
+  }
+
   byId(id) { return this.players.find((p) => p.id === id); }
   byToken(t) { return this.players.find((p) => p.token === t); }
   seated() { return this.players.filter((p) => p.seat !== null).sort((a, b) => a.seat - b.seat); }

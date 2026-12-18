@@ -25,6 +25,7 @@ API only works on secure origins. Without it, phones may sleep and drop the conn
 
 | Phase | What happens |
 |---|---|
+| Home | Create a table, join by code, pick from the live list of open tables, or rejoin one of your games. **Leave** in the header returns here. Mid-game you keep your seat, and if the host leaves the host role passes to the next player. |
 | Lobby | Host creates a room (4-letter code), sets 5–15 seats. Players join and tap a seat. |
 | Setup | The official TB distribution is drawn (Baron +2 Outsiders, the Drunk is given a fake Townsfolk). The server also picks 3 demon bluffs (Townsfolk not in play) and a good red herring for the Fortune Teller. Everyone sees their character for 15 s. |
 | Night | The server walks the first-night or other-night order. The woken player's phone vibrates and shows a prompt: choose a target (if any), read the info, then tap **Done**. |

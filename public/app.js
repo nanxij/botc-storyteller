@@ -20,26 +20,80 @@ let lastStepId = null;
 
 // Add ?p=2, ?p=3 … to the URL to play several seats from one browser (each gets its own saved session).
 const KEY = 'botc' + (new URLSearchParams(location.search).get('p') || '');
-const session = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } };
-const saveSession = (r) => localStorage.setItem(KEY, JSON.stringify({ code: r.code, token: r.token }));
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const session = () => read(KEY, null);                 // the table this tab is sitting at
+const myGames = () => read(KEY + ':games', []);         // tables you can rejoin
+function saveSession(r) {
+  write(KEY, { code: r.code, token: r.token });
+  write(KEY + ':games', [{ code: r.code, token: r.token, name: $('#name').value.trim() }, ...myGames().filter((g) => g.code !== r.code)].slice(0, 8));
+}
+function forget(code) {
+  write(KEY + ':games', myGames().filter((g) => g.code !== code));
+  if (session()?.code === code) localStorage.removeItem(KEY);
+}
 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 2600); }
 function act(type, args = {}) { socket.emit('action', { type, ...args }, (r) => r?.error && toast(r.error)); }
 const P = (id) => S.players.find((p) => p.id === id);
 const roleName = (id) => S.script.find((r) => r.id === id)?.name || id;
 
-// ---------- connection ----------
+// ---------- connection & home ----------
+let atTable = false; let leftCode = null; let openTables = [];
 socket.on('connect', () => {
   const s = session();
-  if (s) socket.emit('resume', s, (r) => { if (r.error) { localStorage.removeItem(KEY); showJoin(); } });
-  else showJoin();
+  if (s) socket.emit('resume', s, (r) => { if (r.error) { forget(s.code); showHome(); } });
+  else showHome();
 });
-socket.on('state', (st) => { S = st; render(); });
+socket.on('state', (st) => { if (st.code === leftCode) return; S = st; atTable = true; render(); });
+socket.on('rooms', (list) => { openTables = list; renderHome(); });
 
-function showJoin() { $('#join').classList.remove('hidden'); $('#main').classList.add('hidden'); }
-function enter(r) { if (r.error) return toast(r.error); saveSession(r); keepAwake(); }
-$('#create').onclick = () => socket.emit('create', { name: $('#name').value }, enter);
-$('#joinBtn').onclick = () => socket.emit('join', { name: $('#name').value, code: $('#code').value }, enter);
+function showHome() {
+  S = null; atTable = false; sheetFor = null; showRole = false;
+  for (const x of ['#sheet', '#inbox', '#night', '#main']) $(x).classList.add('hidden');
+  $('#join').classList.remove('hidden');
+  socket.emit('home');
+  renderHome();
+}
+function enter(r) { if (r.error) return toast(r.error); leftCode = null; saveSession(r); keepAwake(); }
+const askName = () => { const n = $('#name').value.trim(); if (!n) { toast('Enter your name first'); $('#name').focus(); } return n; };
+const joinTable = (code) => { const name = askName(); if (name) socket.emit('join', { name, code }, enter); };
+const rejoin = (g) => socket.emit('resume', g, (r) => { if (r.error) { toast(r.error); forget(g.code); renderHome(); } else enter(r); });
+$('#name').value = read('botcName', '');
+$('#name').addEventListener('input', () => write('botcName', $('#name').value));
+$('#create').onclick = () => { const name = askName(); if (name) socket.emit('create', { name }, enter); };
+$('#joinBtn').onclick = () => joinTable($('#code').value);
+$('#code').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinTable($('#code').value); });
+
+const tableStatus = (t) => t.phase === 'lobby' ? `${t.seated} of ${t.seatCount} seats taken`
+  : t.phase === 'over' ? 'Game over' : 'Game in progress';
+
+function renderHome() {
+  if (atTable) return;
+  const mine = myGames();
+  const live = new Map(openTables.map((t) => [t.code, t]));
+  fill($('#mine'), mine.length ? [h('h2', {}, 'Your games'), h('ul', {}, mine.map((g) => {
+    const t = live.get(g.code);
+    return h('li', {}, h('span', { class: 'code' }, g.code),
+      h('span', { class: 'meta' }, h('b', {}, t ? tableStatus(t) : 'Nobody at the table'), h('br'), `You played as ${g.name || 'yourself'}`),
+      h('button', { onclick: () => rejoin(g) }, 'Rejoin'));
+  }))] : null);
+  const others = openTables.filter((t) => !mine.some((g) => g.code === t.code));
+  fill($('#open'), h('h2', {}, 'Open tables'), others.length ? h('ul', {}, others.map((t) =>
+    h('li', {}, h('span', { class: 'code' }, t.code),
+      h('span', { class: 'meta' }, h('b', {}, `${t.host}'s table`), h('br'), tableStatus(t)),
+      t.phase === 'lobby' ? h('button', { onclick: () => joinTable(t.code) }, 'Join') : null)))
+    : h('div', { class: 'empty' }, 'No tables are open right now. Create one and share the code.'));
+}
+
+$('#leaveBtn').onclick = () => {
+  if (!S) return;
+  const lobby = S.phase === 'lobby';
+  if (!confirm(lobby ? 'Leave this table?' : 'Leave this game? You keep your seat and can rejoin from the home screen.')) return;
+  leftCode = S.code;
+  if (lobby) forget(S.code); else localStorage.removeItem(KEY);
+  socket.emit('leave', {}, () => showHome());
+};
 
 // Keep the screen from sleeping (a sleeping phone drops the connection and can't vibrate).
 let wakeLock = null;
