@@ -3,14 +3,21 @@ const path = require('path');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
+const fs = require('fs');
+const crypto = require('crypto');
 const { Game } = require('./game');
+
+// A fingerprint of the page files. Phones compare it on every (re)connect and reload
+// themselves after a deploy, so an old page never talks to a new server.
+const BUILD = crypto.createHash('sha1').update(['index.html', 'app.js', 'style.css']
+  .map((f) => fs.readFileSync(path.join(__dirname, 'public', f))).join('')).digest('hex').slice(0, 10);
 
 function createServer() {
   const app = express();
   const server = http.createServer(app);
   const io = new Server(server);
   const rooms = new Map();
-  app.use(express.static(path.join(__dirname, 'public')));
+  app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
   for (const f of ['cinzel', 'eb-garamond']) {
     app.use(`/fonts/${f}`, express.static(path.dirname(require.resolve(`@fontsource/${f}/package.json`)), { maxAge: '30d' }));
   }
@@ -50,6 +57,7 @@ function createServer() {
   };
 
   io.on('connection', (socket) => {
+    socket.emit('build', BUILD);
     let game = null; let player = null;
     const detach = () => {
       if (!player) return;

@@ -40,6 +40,10 @@ const P = (id) => S.players.find((p) => p.id === id);
 const roleName = (id) => S.script.find((r) => r.id === id)?.name || id;
 
 // ---------- connection & home ----------
+// After a deploy the server's build changes: reload so this page runs the new code.
+// The seat is saved, so the reload rejoins the game right where it was.
+let build = null;
+socket.on('build', (b) => { if (build && b !== build) location.reload(); build = b; });
 let atTable = false; let leftCode = null; let openTables = [];
 socket.on('connect', () => {
   const s = session();
