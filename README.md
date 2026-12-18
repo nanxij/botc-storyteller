@@ -12,6 +12,11 @@ npm start            # http://localhost:3000
 npm test             # plays 44 full bot games (5–15 players) over real sockets
 ```
 
+Testing alone? Open several tabs with `?p=1`, `?p=2`… on the end of the URL. Each tab keeps its own seat.
+
+```bash
+```
+
 Phones on the same Wi-Fi can open `http://<your-computer-ip>:3000`. For the best experience deploy it
 behind **HTTPS** (Render, Fly.io, Railway, or a tunnel such as `cloudflared`), because the Screen Wake Lock
 API only works on secure origins. Without it, phones may sleep and drop the connection overnight.
@@ -26,10 +31,9 @@ API only works on secure origins. Without it, phones may sleep and drop the conn
 | Day | The circle is the main view. Tap a player to note their claim, nominate them, or make a public Slayer shot. Votes are hands in the app. The host only presses **Close vote** and **End day**. |
 | Over | All characters are revealed, along with the complete storyteller log. |
 
-### Anti-deduction timing
-Each step in the night order takes a random **8–14 s** minimum plus a **1.5–4 s** gap, *whether or not anyone
-holds that character or is alive to use it*. So the length of the night and the moment you are woken
-reveal nothing about who else is in play. You can change this in `game.js` (`T`).
+### Night pacing
+Only characters that actually wake take time. There is a random **5–10 s** pause before the first wake,
+between each wake, and before dawn, so nobody can count steps from the gaps. Change it in `game.js` (`T.gapMin`/`T.gapMax`).
 
 ### Automated storyteller decisions
 - **Drunk / poisoned** players get plausible false info: a wrong number, a random pair and character, or a coin-flip Fortune Teller result.

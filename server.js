@@ -11,6 +11,9 @@ function createServer() {
   const io = new Server(server);
   const rooms = new Map();
   app.use(express.static(path.join(__dirname, 'public')));
+  for (const f of ['cinzel', 'eb-garamond']) {
+    app.use(`/fonts/${f}`, express.static(path.dirname(require.resolve(`@fontsource/${f}/package.json`)), { maxAge: '30d' }));
+  }
 
   // Coalesce state pushes: one personalised snapshot per player per tick.
   const dirty = new Set();

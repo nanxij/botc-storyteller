@@ -5,8 +5,9 @@ const { ROLES, DIST, FIRST_NIGHT, OTHER_NIGHTS } = require('./roles');
 // ---- timing (ms). FAST=1 shrinks everything for automated tests. ----
 const FAST = process.env.FAST === '1';
 const T = FAST
-  ? { reveal: 30, nightIntro: 20, stepMin: 10, stepMax: 30, gapMin: 2, gapMax: 10, act: 3000, done: 3000 }
-  : { reveal: 15000, nightIntro: 5000, stepMin: 8000, stepMax: 14000, gapMin: 1500, gapMax: 4000, act: 90000, done: 60000 };
+  ? { reveal: 30, gapMin: 5, gapMax: 20, act: 3000, done: 3000 }
+  : { reveal: 15000, gapMin: 5000, gapMax: 10000, act: 90000, done: 60000 };
+// gapMin/gapMax: random pause before the first wake, between wakes, and before dawn.
 
 // Storyteller tendencies
 const MISREGISTER = 0.35;  // chance Spy/Recluse registers falsely on a given check
@@ -236,25 +237,20 @@ class Game {
     this.addLog(`Night ${this.nightNum} falls.`);
     this.changed();
     const token = (this.runToken = {});
-    await sleep(T.nightIntro);
+    const live = () => this.phase === 'night' && this.runToken === token;
     const order = this.nightNum === 1 ? FIRST_NIGHT : OTHER_NIGHTS;
+    // Only characters that actually wake take time. Every wake is preceded by a
+    // random pause, and another random pause comes before dawn.
     for (const step of order) {
-      if (this.phase !== 'night' || this.runToken !== token) return;
-      await this.runStep(step);
+      if (!live()) return;
+      const actors = this.actorsFor(step);
+      if (!actors.length) continue;
       await sleep(rand(T.gapMin, T.gapMax));
+      if (!live()) return;
+      await Promise.all(actors.map((a) => this.wake(a, step)));
     }
-    if (this.phase === 'night' && this.runToken === token) this.dawn();
-  }
-
-  // Every step takes a random minimum duration whether or not anyone wakes,
-  // so the length of the night tells nobody anything.
-  async runStep(role) {
-    const start = Date.now();
-    const minDur = rand(T.stepMin, T.stepMax);
-    const actors = this.actorsFor(role);
-    if (actors.length) await Promise.all(actors.map((a) => this.wake(a, role)));
-    const left = minDur - (Date.now() - start);
-    if (left > 0) await sleep(left);
+    await sleep(rand(T.gapMin, T.gapMax));
+    if (live()) this.dawn();
   }
 
   actorsFor(role) {

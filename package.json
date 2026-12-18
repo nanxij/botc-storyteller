@@ -9,6 +9,8 @@
     "test": "FAST=1 node test/sim.js"
   },
   "dependencies": {
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/eb-garamond": "^5.3.1",
     "express": "^4.21.0",
     "socket.io": "^4.8.0"
   },
