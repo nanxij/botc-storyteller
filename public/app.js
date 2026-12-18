@@ -18,8 +18,10 @@ let sheetFor = null;          // player id whose sheet is open
 let picks = [];               // night target selections
 let lastStepId = null;
 
-const session = () => { try { return JSON.parse(localStorage.getItem('botc') || 'null'); } catch { return null; } };
-const saveSession = (r) => localStorage.setItem('botc', JSON.stringify({ code: r.code, token: r.token }));
+// Add ?p=2, ?p=3 … to the URL to play several seats from one browser (each gets its own saved session).
+const KEY = 'botc' + (new URLSearchParams(location.search).get('p') || '');
+const session = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } };
+const saveSession = (r) => localStorage.setItem(KEY, JSON.stringify({ code: r.code, token: r.token }));
 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 2600); }
 function act(type, args = {}) { socket.emit('action', { type, ...args }, (r) => r?.error && toast(r.error)); }
@@ -29,7 +31,7 @@ const roleName = (id) => S.script.find((r) => r.id === id)?.name || id;
 // ---------- connection ----------
 socket.on('connect', () => {
   const s = session();
-  if (s) socket.emit('resume', s, (r) => { if (r.error) { localStorage.removeItem('botc'); showJoin(); } });
+  if (s) socket.emit('resume', s, (r) => { if (r.error) { localStorage.removeItem(KEY); showJoin(); } });
   else showJoin();
 });
 socket.on('state', (st) => { S = st; render(); });
