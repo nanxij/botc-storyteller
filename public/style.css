@@ -218,6 +218,10 @@ button.small { padding: 5px 12px; font-size: .95rem; }
 .nightBody .wake { font-style: italic; color: #e8b77a; }
 .nightBody .ability { font-style: italic; color: var(--ash); }
 .info { white-space: pre-line; padding: 16px; text-align: left; border-top: 1px solid var(--brass-dim); border-bottom: 1px solid var(--brass-dim); background: #0007; font-size: 1.1rem; }
+.nightBody .roles { text-align: left; }
+.nightBody .grp { text-align: left; }
+.nightBody { margin: auto; }
+#night { overflow-y: auto; }
 .pickList { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .pickList button { font-weight: 400; }
 .pickList button.on { border-color: var(--brass); background: #3a260f; color: #f6dfa8; font-weight: 600; }

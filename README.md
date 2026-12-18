@@ -38,7 +38,7 @@ between each wake, and before dawn, so nobody can count steps from the gaps. Cha
 
 ### Automated storyteller decisions
 - **Drunk / poisoned** players get plausible false info: a wrong number, a random pair and character, or a coin-flip Fortune Teller result.
-- **Spy:** registers as good about 85% of the time. It uses the character the Spy noted as their own claim (tap your own seat), or else a consistent alias picked at setup: a Townsfolk not in play, or the Saint or Drunk. About 10% of the time it registers as a different Minion, and otherwise as itself. A sober Spy sets off the Virgin about 95% of the time.
+- **Spy:** registers as good about 85% of the time. It uses the good character the Spy confirms they are bluffing each night (after reading the grimoire), or, if they choose Undecided, a consistent alias picked at setup: a Townsfolk not in play, or the Saint or Drunk. About 10% of the time it registers as a different Minion, and otherwise as itself. A sober Spy sets off the Virgin about 95% of the time.
 - **Recluse:** registers as evil (a Minion or the Imp) on 35% of checks.
 - **Mayor** bounces 50% of the time (`MAYOR_BOUNCE`), to a random alive player.
 - **Imp star-pass:** the Scarlet Woman takes it if she is alive, otherwise a random Minion. The new Imp gets a private message at dawn.

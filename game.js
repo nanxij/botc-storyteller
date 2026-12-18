@@ -11,8 +11,8 @@ const T = FAST
 
 // Storyteller tendencies
 const MISREGISTER = 0.35;  // chance the Recluse registers as evil on a given check
-// The Spy lies most of the time: as the good character they are bluffing (the claim they
-// noted on their own seat), else a consistent good alias; now and then as another Minion.
+// The Spy lies most of the time: as the good character they confirmed they are bluffing
+// each night, else a consistent good alias; now and then as another Minion.
 const SPY_AS_GOOD = 0.85, SPY_AS_OTHER_MINION = 0.10, SPY_TRIGGERS_VIRGIN = 0.95;
 const MAYOR_BOUNCE = 0.5;  // chance a demon kill on a sober Mayor bounces
 
@@ -104,6 +104,7 @@ const H = {
     resolve(g, a, [t]) { g.butlerMaster = t; return `Your master is ${t.name}. Tomorrow, only vote if they vote too.`; },
   },
   spy: {
+    bluff: true,
     info(g) {
       return 'The Grimoire:\n' + g.seated().map((s) =>
         `${s.seat + 1}. ${s.name}: ${rname(s.role)}` +
@@ -190,7 +191,7 @@ class Game {
       case 'slay': return this.slay(p, this.byId(a.targetId));
       case 'endDay': host(); return this.endDay();
       case 'choose': return this.choose(p, a.stepId, a.targetIds);
-      case 'done': return this.done(p, a.stepId);
+      case 'done': return this.done(p, a.stepId, a.bluff);
       case 'reset': host(); return this.reset();
       case 'ready': return this.ready(p, a.on !== false);
       case 'forceNight': host(); if (this.phase !== 'setup') throw new Error('Not waiting on anyone'); return this.beginNight();
@@ -333,6 +334,7 @@ class Game {
         e.timer = setTimeout(e.done, T.done);
         this.changed();
       };
+      if (h.bluff) e.bluff = { options: [...byType('townsfolk'), ...byType('outsider')], current: a.spyBluff || '' };
       if (e.stage === 'info') { e.info = h.info(this, a); record(); e.timer = setTimeout(e.done, T.done); }
       else e.timer = setTimeout(() => e.finishChoose(shuffle(this.validTargets(a, e.choose)).slice(0, e.choose.count)), T.act);
       this.pending.set(a.id, e);
@@ -352,9 +354,14 @@ class Game {
     e.finishChoose(ts);
   }
 
-  done(p, stepId) {
+  done(p, stepId, bluff) {
     const e = this.pending.get(p.id);
     if (!e || e.stepId !== stepId || e.stage !== 'info') throw new Error('Nothing to finish');
+    if (e.bluff && bluff !== undefined) {
+      if (bluff && !e.bluff.options.includes(bluff)) throw new Error('Pick a good character, or Undecided');
+      p.spyBluff = bluff || null;
+      this.stLog.push(`N${this.nightNum} Spy — ${p.name} is bluffing: ${bluff ? rname(bluff) : 'undecided'}`);
+    }
     e.done();
   }
 
@@ -372,10 +379,7 @@ class Game {
     return { evil: p.evil, type: ROLES[p.role].type, role: p.role };
   }
 
-  spyGoodAlias(p) {
-    const own = this.notes[p.id]?.[p.id];   // the Spy's own claim, if they noted it on their seat
-    return own && ['townsfolk', 'outsider'].includes(ROLES[own].type) ? own : this.spyAlias;
-  }
+  spyGoodAlias(p) { return p.spyBluff || this.spyAlias; } // confirmed each night by the Spy
 
   pingInfo(a, type) {
     const others = this.seated().filter((p) => p !== a);
@@ -616,7 +620,7 @@ class Game {
     this.runToken = null;
     for (const p of this.players) Object.assign(p, {
       role: null, shownRole: null, evil: false, alive: true, ghostVote: true, poisoned: false, protected: false,
-      diedNight: null, killedByDemon: false, inbox: [], history: [], ready: false,
+      diedNight: null, killedByDemon: false, inbox: [], history: [], ready: false, spyBluff: null,
     });
     clearTimeout(this.day?.endTimer);
     Object.assign(this, {
@@ -652,7 +656,7 @@ class Game {
         seat: p.seat, alive: p.alive, ghostVote: p.ghostVote, role, ready: !!p.ready,
         team: role ? (['minion', 'demon'].includes(role.type) ? 'evil' : 'good') : null,
         history: p.history, inbox: p.inbox[0] || null, slayClaimed: this.slayClaims.has(p.id),
-        night: e && { stepId: e.stepId, stage: e.stage, title: e.title, text: e.text, choose: e.choose, info: e.info },
+        night: e && { stepId: e.stepId, stage: e.stage, title: e.title, text: e.text, choose: e.choose, info: e.info, bluff: e.bluff || null },
       },
     };
     if (this.phase === 'over') {

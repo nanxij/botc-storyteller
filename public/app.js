@@ -17,6 +17,7 @@ let showRole = false;
 let sheetFor = null;          // player id whose sheet is open
 let picks = [];               // night target selections
 let lastStepId = null;
+let bluffPick = null;          // Spy's pick on the night screen
 
 // Add ?p=2, ?p=3 … to the URL to play several seats from one browser (each gets its own saved session).
 const KEY = 'botc' + (new URLSearchParams(location.search).get('p') || '');
@@ -326,7 +327,7 @@ function renderNight() {
       S.you === S.hostId ? h('button', { class: 'ghost', style: 'margin-top:48px', onclick: endGame }, 'End game') : null);
     return;
   }
-  if (w.stepId !== lastStepId) { lastStepId = w.stepId; picks = []; buzz(); }
+  if (w.stepId !== lastStepId) { lastStepId = w.stepId; picks = []; bluffPick = w.bluff ? w.bluff.current : null; buzz(); }
   body.className = 'nightBody awake';
   const kids = [h('div', { class: 'wake' }, 'Wake, quietly'), h('h2', {}, w.title), h('div', { class: 'ability' }, w.text)];
   if (w.stage === 'choose') {
@@ -341,7 +342,16 @@ function renderNight() {
       }, p.name + (p.alive ? '' : ' (dead)')))),
       h('button', { class: 'primary', disabled: picks.length !== w.choose.count, onclick: () => act('choose', { stepId: w.stepId, targetIds: picks }) }, 'Confirm'));
   } else {
-    kids.push(h('div', { class: 'info' }, w.info), h('button', { class: 'primary', onclick: () => act('done', { stepId: w.stepId }) }, 'Done, back to sleep'));
+    kids.push(h('div', { class: 'info' }, w.info));
+    if (w.bluff) {
+      const grid = (t) => h('div', { class: 'roles ' + t }, w.bluff.options.filter((id) => S.script.find((r) => r.id === id).type === t).map((id) =>
+        h('button', { class: bluffPick === id ? 'on' : '', onclick: () => { bluffPick = id; renderNight(); } }, roleName(id))));
+      kids.push(h('div', {}, 'Which good character are you bluffing?'),
+        h('div', { class: 'grp' }, 'Townsfolk'), grid('townsfolk'), h('div', { class: 'grp' }, 'Outsiders'), grid('outsider'),
+        h('button', { class: bluffPick === '' ? 'primary' : '', onclick: () => { bluffPick = ''; renderNight(); } }, 'Undecided'));
+    }
+    kids.push(h('button', { class: 'primary', onclick: () => act('done', { stepId: w.stepId, ...(w.bluff ? { bluff: bluffPick } : {}) }) },
+      w.bluff ? 'Confirm and sleep' : 'Done, back to sleep'));
   }
   fill(body, ...kids);
 }
