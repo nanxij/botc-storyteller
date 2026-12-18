@@ -14,6 +14,8 @@ const MISREGISTER = 0.35;  // chance the Recluse registers as evil on a given ch
 // The Spy lies most of the time: as the good character they confirmed they are bluffing
 // each night, else a consistent good alias; now and then as another Minion.
 const SPY_AS_GOOD = 0.85, SPY_AS_OTHER_MINION = 0.10, SPY_TRIGGERS_VIRGIN = 0.95;
+// How often false info for a drunk or poisoned player is shaped to fit the evil team's bluffs.
+const FIT_BLUFFS = 0.8;
 const MAYOR_BOUNCE = 0.5;  // chance a demon kill on a sober Mayor bounces
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -30,6 +32,7 @@ const otherNum = (truth, opts) => pick(opts.filter((x) => x !== truth));
 const H = {
   minioninfo: {
     title: 'Minion info',
+    bluff: true,
     info(g, a) {
       const others = g.minions().filter((m) => m !== a);
       return `You are evil. The Demon is ${g.demon().name}.` + (others.length ? `\nYour fellow Minions: ${names(others)}.` : '');
@@ -37,8 +40,20 @@ const H = {
   },
   demoninfo: {
     title: 'Demon info',
+    bluff: true,
     info(g) {
       return `Your Minions: ${names(g.minions())}.\nThese characters are not in play (safe bluffs): ${g.bluffs.map(rname).join(', ')}.`;
+    },
+  },
+  evilbluffs: {
+    title: 'Your bluff',
+    text: 'Tell the storyteller which good character you are claiming, so the town\'s information can back you up.',
+    bluff: true,
+    info(g, a) {
+      // Teammates' bluffs, only where the evil team already knows each other (7+ players).
+      if (g.seated().length < 7) return 'Pick the character you are claiming, or Undecided.';
+      const mates = g.seated().filter((p) => p.evil && p !== a);
+      return 'Your team is claiming:\n' + mates.map((m) => `${m.name}${m.alive ? '' : ' (dead)'}: ${m.bluff ? rname(m.bluff) : 'undecided'}`).join('\n');
     },
   },
   poisoner: {
@@ -78,15 +93,14 @@ const H = {
     choose: { count: 2, allowSelf: true },
     resolve(g, a, ts) {
       let yes = ts.some((t) => t === g.redHerring || g.reg(t).type === 'demon');
-      if (g.droisoned(a)) yes = Math.random() < 0.5;
+      if (g.droisoned(a)) yes = ts.some((t) => t.role === 'imp') ? Math.random() > FIT_BLUFFS : Math.random() < 0.5;
       return `${names(ts)}: ${yes ? 'YES, one of them is the Demon.' : 'NO, neither is the Demon.'}`;
     },
   },
   undertaker: {
     info(g, a) {
       const e = g.executedLastDay;
-      let r = g.reg(e).role;
-      if (g.droisoned(a)) r = pick(Object.keys(ROLES).filter((x) => x !== e.role));
+      const r = g.droisoned(a) ? g.falseCharacter(e) : g.reg(e).role;
       return `${e.name}, executed today, was the ${rname(r)}.`;
     },
   },
@@ -94,8 +108,7 @@ const H = {
     text: 'You died tonight. Choose a player to learn their character.',
     choose: { count: 1, allowSelf: true },
     resolve(g, a, [t]) {
-      let r = g.reg(t).role;
-      if (g.droisoned(a)) r = pick(Object.keys(ROLES).filter((x) => x !== t.role));
+      const r = g.droisoned(a) ? g.falseCharacter(t) : g.reg(t).role;
       return `${t.name} is the ${rname(r)}.`;
     },
   },
@@ -104,7 +117,6 @@ const H = {
     resolve(g, a, [t]) { g.butlerMaster = t; return `Your master is ${t.name}. Tomorrow, only vote if they vote too.`; },
   },
   spy: {
-    bluff: true,
     info(g) {
       return 'The Grimoire:\n' + g.seated().map((s) =>
         `${s.seat + 1}. ${s.name}: ${rname(s.role)}` +
@@ -309,6 +321,7 @@ class Game {
     if (role === 'demoninfo') return s.length >= 7 ? s.filter((p) => p.role === 'imp' && p.alive) : [];
     if (role === 'ravenkeeper') return s.filter((p) => p.shownRole === 'ravenkeeper' && p.diedNight === this.nightNum && p.killedByDemon);
     if (role === 'undertaker' && !this.executedLastDay) return [];
+    if (role === 'evilbluffs') return s.filter((p) => p.alive && p.evil && p.bluffAsked !== this.nightNum);
     return s.filter((p) => p.alive && p.shownRole === role); // the Drunk wakes as the role they think they are
   }
 
@@ -334,7 +347,7 @@ class Game {
         e.timer = setTimeout(e.done, T.done);
         this.changed();
       };
-      if (h.bluff) e.bluff = { options: [...byType('townsfolk'), ...byType('outsider')], current: a.spyBluff || '' };
+      if (h.bluff) { e.bluff = { options: [...byType('townsfolk'), ...byType('outsider')], current: a.bluff || '' }; a.bluffAsked = this.nightNum; }
       if (e.stage === 'info') { e.info = h.info(this, a); record(); e.timer = setTimeout(e.done, T.done); }
       else e.timer = setTimeout(() => e.finishChoose(shuffle(this.validTargets(a, e.choose)).slice(0, e.choose.count)), T.act);
       this.pending.set(a.id, e);
@@ -359,8 +372,8 @@ class Game {
     if (!e || e.stepId !== stepId || e.stage !== 'info') throw new Error('Nothing to finish');
     if (e.bluff && bluff !== undefined) {
       if (bluff && !e.bluff.options.includes(bluff)) throw new Error('Pick a good character, or Undecided');
-      p.spyBluff = bluff || null;
-      this.stLog.push(`N${this.nightNum} Spy — ${p.name} is bluffing: ${bluff ? rname(bluff) : 'undecided'}`);
+      p.bluff = bluff || null;
+      this.stLog.push(`N${this.nightNum} ${p.name} (${rname(p.role)}) is bluffing: ${bluff ? rname(bluff) : 'undecided'}`);
     }
     e.done();
   }
@@ -379,12 +392,29 @@ class Game {
     return { evil: p.evil, type: ROLES[p.role].type, role: p.role };
   }
 
-  spyGoodAlias(p) { return p.spyBluff || this.spyAlias; } // confirmed each night by the Spy
+  spyGoodAlias(p) { return p.bluff || this.spyAlias; } // the Spy's confirmed bluff
+
+  // The character a drunk or poisoned info role is told for player t: usually the evil
+  // player's own bluff, otherwise any character other than the true one.
+  falseCharacter(t) {
+    if (t.evil && t.bluff && Math.random() < FIT_BLUFFS) return t.bluff;
+    return pick(Object.keys(ROLES).filter((x) => x !== t.role && x !== this.reg(t).role));
+  }
 
   pingInfo(a, type) {
     const others = this.seated().filter((p) => p !== a);
     const pair = (x) => shuffle([x, pick(others.filter((o) => o !== x))]);
     if (this.droisoned(a)) {
+      const backing = others.filter((p) => p.evil && p.bluff && ROLES[p.bluff].type === type);
+      if (backing.length && Math.random() < FIT_BLUFFS) {
+        const liar = pick(backing); const [x, y] = pair(liar);
+        return `One of ${x.name} or ${y.name} is the ${rname(liar.bluff)}.`;
+      }
+      const good = others.filter((p) => !p.evil);
+      if (type === 'minion' && good.length >= 2 && Math.random() < FIT_BLUFFS) {
+        const [x, y] = shuffle(good);
+        return `One of ${x.name} or ${y.name} is the ${rname(pick(byType('minion')))}.`;
+      }
       if (type === 'outsider' && Math.random() < 0.25) return 'There are zero Outsiders in play.';
       const [x, y] = shuffle(others);
       return `One of ${x.name} or ${y.name} is the ${rname(pick(byType(type)))}.`;
@@ -620,7 +650,7 @@ class Game {
     this.runToken = null;
     for (const p of this.players) Object.assign(p, {
       role: null, shownRole: null, evil: false, alive: true, ghostVote: true, poisoned: false, protected: false,
-      diedNight: null, killedByDemon: false, inbox: [], history: [], ready: false, spyBluff: null,
+      diedNight: null, killedByDemon: false, inbox: [], history: [], ready: false, bluff: null, bluffAsked: null,
     });
     clearTimeout(this.day?.endTimer);
     Object.assign(this, {
@@ -653,7 +683,7 @@ class Game {
         },
       },
       me: {
-        seat: p.seat, alive: p.alive, ghostVote: p.ghostVote, role, ready: !!p.ready,
+        seat: p.seat, alive: p.alive, ghostVote: p.ghostVote, role, ready: !!p.ready, bluff: p.evil ? p.bluff : null,
         team: role ? (['minion', 'demon'].includes(role.type) ? 'evil' : 'good') : null,
         history: p.history, inbox: p.inbox[0] || null, slayClaimed: this.slayClaims.has(p.id),
         night: e && { stepId: e.stepId, stage: e.stage, title: e.title, text: e.text, choose: e.choose, info: e.info, bluff: e.bluff || null },

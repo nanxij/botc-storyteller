@@ -37,8 +37,9 @@ Only characters that actually wake take time. There is a random **5–10 s** pau
 between each wake, and before dawn, so nobody can count steps from the gaps. Change it in `game.js` (`T.gapMin`/`T.gapMax`).
 
 ### Automated storyteller decisions
-- **Drunk / poisoned** players get plausible false info: a wrong number, a random pair and character, or a coin-flip Fortune Teller result.
-- **Spy:** registers as good about 85% of the time. It uses the good character the Spy confirms they are bluffing each night (after reading the grimoire), or, if they choose Undecided, a consistent alias picked at setup: a Townsfolk not in play, or the Saint or Drunk. About 10% of the time it registers as a different Minion, and otherwise as itself. A sober Spy sets off the Virgin about 95% of the time.
+- **Evil bluffs:** every evil player confirms the good character they're claiming each night: at Minion/Demon info on night 1, then at a short "Your bluff" wake. In games of 7 or more players, they also see their teammates' bluffs.
+- **Drunk / poisoned** players get false info that usually (`FIT_BLUFFS`, 80%) backs the evil team. The Washerwoman and Librarian are shown an evil player as the character they're bluffing. The Investigator is pointed at two good players. The Undertaker and Ravenkeeper learn an evil player's bluff. The Fortune Teller is steered away from the Demon. The rest of the time the false info is random, and the Empath and Chef get a wrong number.
+- **Spy:** registers as good about 85% of the time. It uses the Spy's confirmed bluff, or, if they're undecided, a consistent alias picked at setup: a Townsfolk not in play, or the Saint or Drunk. About 10% of the time it registers as a different Minion, and otherwise as itself. A sober Spy sets off the Virgin about 95% of the time.
 - **Recluse:** registers as evil (a Minion or the Imp) on 35% of checks.
 - **Mayor** bounces 50% of the time (`MAYOR_BOUNCE`), to a random alive player.
 - **Imp star-pass:** the Scarlet Woman takes it if she is alive, otherwise a random Minion. The new Imp gets a private message at dawn.

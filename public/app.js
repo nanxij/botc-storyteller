@@ -279,6 +279,7 @@ function renderRole() {
     h('h2', {}, r.name),
     h('div', { class: `kind team-${team}` }, `${team === 'good' ? 'A good' : 'An evil'} ${TYPE_NAME[r.type]}`),
     h('p', { class: 'ability' }, r.ability),
+    S.me.team === 'evil' ? h('p', { class: 'hint', style: 'text-align:left' }, S.me.bluff ? `You are bluffing ${roleName(S.me.bluff)}. You confirm it each night.` : 'You confirm your bluff each night.') : null,
     r.id === 'butler' ? h('p', { class: 'hint', style: 'text-align:left' }, 'Raise your hand only if your master raises theirs.') : null,
     S.me.history.length ? h('ul', { class: 'history' }, S.me.history.map((x) => h('li', {}, x))) : null);
 }
@@ -346,7 +347,7 @@ function renderNight() {
     if (w.bluff) {
       const grid = (t) => h('div', { class: 'roles ' + t }, w.bluff.options.filter((id) => S.script.find((r) => r.id === id).type === t).map((id) =>
         h('button', { class: bluffPick === id ? 'on' : '', onclick: () => { bluffPick = id; renderNight(); } }, roleName(id))));
-      kids.push(h('div', {}, 'Which good character are you bluffing?'),
+      kids.push(h('div', {}, 'Which good character are you claiming?'),
         h('div', { class: 'grp' }, 'Townsfolk'), grid('townsfolk'), h('div', { class: 'grp' }, 'Outsiders'), grid('outsider'),
         h('button', { class: bluffPick === '' ? 'primary' : '', onclick: () => { bluffPick = ''; renderNight(); } }, 'Undecided'));
     }

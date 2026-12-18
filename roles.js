@@ -32,9 +32,10 @@ const DIST = {
   10: [7, 0, 2, 1], 11: [7, 1, 2, 1], 12: [7, 2, 2, 1], 13: [9, 0, 3, 1], 14: [9, 1, 3, 1], 15: [9, 2, 3, 1],
 };
 
-const FIRST_NIGHT = ['minioninfo', 'demoninfo', 'poisoner', 'washerwoman', 'librarian', 'investigator',
+const FIRST_NIGHT = ['minioninfo', 'demoninfo', 'evilbluffs', 'poisoner', 'washerwoman', 'librarian', 'investigator',
   'chef', 'empath', 'fortuneteller', 'butler', 'spy'];
-const OTHER_NIGHTS = ['poisoner', 'monk', 'imp', 'ravenkeeper', 'undertaker', 'empath',
+const OTHER_NIGHTS = ['evilbluffs', 'poisoner', 'monk', 'imp', 'ravenkeeper', 'undertaker', 'empath',
   'fortuneteller', 'butler', 'spy'];
 
+// 'evilbluffs': every living evil player confirms the good character they are bluffing.
 module.exports = { ROLES, DIST, FIRST_NIGHT, OTHER_NIGHTS };
