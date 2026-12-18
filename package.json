@@ -1,0 +1,18 @@
+{
+  "name": "botc-auto-storyteller",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Automated Storyteller for Blood on the Clocktower: Trouble Brewing",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "FAST=1 node test/sim.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "socket.io": "^4.8.0"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.0"
+  }
+}
